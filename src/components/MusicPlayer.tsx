@@ -400,6 +400,8 @@ export default function MusicPlayer() {
   const fallbackTriedFor = useRef<string | null>(null);
   // 刷新恢复用：元数据回来之前 currentTime 写不进去，先记下来等 loadedmetadata
   const pendingSeek = useRef<number | null>(null);
+  // 延迟挂到 <audio src> 的目标地址：未播放时不赋给 audio.src，避免空耗 mp3 流量
+  const pendingUrlRef = useRef<string | null>(null);
   // 恢复完成前不许写 localStorage，否则会把上次的进度覆盖成 0
   const restored = useRef(false);
   // 歌词数组的 ref 镜像：每帧同步时读它，避免闭包拿旧值
@@ -667,7 +669,7 @@ export default function MusicPlayer() {
       );
       localStorage.setItem(
         "music-player-progress",
-        String(audio?.currentTime ?? 0),
+        String(pendingSeek.current ?? audio?.currentTime ?? 0),
       );
       localStorage.setItem(
         "music-player-volume",
@@ -688,8 +690,11 @@ export default function MusicPlayer() {
   const syncPlaybackDom = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    const t = audio.currentTime || 0;
-    const d = audio.duration;
+    const t = pendingSeek.current ?? (audio.currentTime || 0);
+    const d =
+      audio.duration && isFinite(audio.duration)
+        ? audio.duration
+        : durationRef.current;
     const pct = d && isFinite(d) && d > 0 ? (t / d) * 100 : 0;
 
     // 面板和首屏大播放器各有一根进度条，两边都写（另一边没挂载就跳过）
@@ -827,10 +832,19 @@ export default function MusicPlayer() {
     [setLyrics],
   );
 
+  const ensureAudioSrc = useCallback(() => {
+    const audio = audioRef.current;
+    const url = pendingUrlRef.current;
+    if (!audio || !url) return;
+    if (audio.src !== url) audio.src = url;
+  }, []);
+
   // 唯一真正装载音频的地方。autoplay 由调用方显式决定，不猜。
+  // attachAudio=false 时只准备歌词/时长/媒体信息，不给 <audio> 挂 src，
+  // 避免用户没点播放时浏览器在后台下载 mp3。
   // 这里不写 localStorage（会覆盖上次的进度）。
   const loadTrack = useCallback(
-    async (list: Song[], index: number) => {
+    async (list: Song[], index: number, attachAudio = true) => {
       const audio = audioRef.current;
       if (!list.length || !audio) return;
       const safeIndex = index < 0 || index >= list.length ? 0 : index;
@@ -841,7 +855,8 @@ export default function MusicPlayer() {
       }
       if (!song.url) return;
       fallbackTriedFor.current = null;
-      if (audio.src !== song.url) audio.src = song.url;
+      pendingUrlRef.current = song.url;
+      if (attachAudio && audio.src !== song.url) audio.src = song.url;
       if (song.id) {
         try {
           const d = parseFloat(
@@ -876,13 +891,14 @@ export default function MusicPlayer() {
   const tryPlay = useCallback(async () => {
     const audio = audioRef.current;
     if (!audio) return;
+    ensureAudioSrc();
     try {
       await audio.play();
     } catch {
       // 自动播放策略拦住了（刷新后没有用户手势），保持暂停等用户点
       setIsPlaying(false);
     }
-  }, []);
+  }, [ensureAudioSrc]);
 
   const goToTrack = useCallback(
     async (index: number, autoplay = true) => {
@@ -891,7 +907,7 @@ export default function MusicPlayer() {
       const safe = (index + list.length) % list.length;
       setCurrentIndex(safe);
       pendingSeek.current = null;
-      await loadTrack(list, safe);
+      await loadTrack(list, safe, autoplay);
       if (autoplay) await tryPlay();
       else {
         audioRef.current?.pause();
@@ -1303,7 +1319,7 @@ export default function MusicPlayer() {
         // 上次听到一半，即使这次是暂停状态，歌词也该在
         setHasPlayed(true);
       }
-      await loadTrack(songs, idx);
+      await loadTrack(songs, idx, saved.wantPlaying);
       if (cancelled) return;
       const audio = audioRef.current;
       if (audio) audio.volume = saved.volume;
@@ -1450,7 +1466,13 @@ export default function MusicPlayer() {
     const audio = audioRef.current;
     if (!audio) return;
     const time = Number(e.target.value);
-    audio.currentTime = time;
+    if (!audio.getAttribute("src") || audio.readyState < 1) {
+      pendingSeek.current = time;
+      ensureAudioSrc();
+    } else {
+      pendingSeek.current = null;
+      audio.currentTime = time;
+    }
     syncPlaybackDom();
     persist(true);
   };
@@ -1557,7 +1579,13 @@ export default function MusicPlayer() {
   const jumpToLyric = (time: number, index: number) => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.currentTime = time;
+    if (!audio.getAttribute("src") || audio.readyState < 1) {
+      pendingSeek.current = time;
+      ensureAudioSrc();
+    } else {
+      pendingSeek.current = null;
+      audio.currentTime = time;
+    }
     syncPlaybackDom();
     persist(true);
     centerLyricLine(index);
@@ -2258,7 +2286,7 @@ export default function MusicPlayer() {
         onError={onError}
         onTimeUpdate={onTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
-        preload="metadata"
+        preload="none"
       />
     </>
   );
