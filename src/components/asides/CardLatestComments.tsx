@@ -8,39 +8,101 @@ import relativeTime from "@/utils/reltime";
 import { getTwikooRecentComments } from "utils/twikooApi";
 import { useEffect, useRef, useState } from "react";
 
-// 只提取文本与图片地址，再交给 React 输出；不注入访客的 HTML 或事件属性。
+const EMOJI_CLASS = "tk-owo-emotion";
+// 预览放得下两行，一条刷屏表情的评论没必要把几十张图全拉下来。
+const MAX_PREVIEW_EMOJI = 8;
+
+// 预览只用纯文本：表情渲染成行内小图，其余图片统一写成 [图片]，
+// 加粗 / 链接 / 删除线这些格式一律抹平。不注入访客 HTML 或事件属性。
 function commentPreview(item: TwikooCommentItem) {
   if (!item.comment || typeof DOMParser === "undefined") return undefined;
   const doc = new DOMParser().parseFromString(item.comment, "text/html");
   const parts: React.ReactNode[] = [];
-  let images = 0;
+  let emoji = 0;
   const visit = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
-      parts.push(node.textContent);
+      const text = node.textContent?.replace(/\s+/g, " ") || "";
+      if (text) parts.push(text);
       return;
     }
     if (!(node instanceof Element)) return;
-    if (["SCRIPT", "STYLE", "IFRAME", "OBJECT"].includes(node.tagName)) return;
+    if (
+      ["SCRIPT", "STYLE", "IFRAME", "OBJECT", "VIDEO", "AUDIO"].includes(
+        node.tagName,
+      )
+    ) {
+      return;
+    }
     if (node.tagName === "IMG") {
-      const src = node.getAttribute("src") || "";
-      try {
-        const url = new URL(src, siteConfigs.siteUrl);
-        if (!["https:", "http:"].includes(url.protocol) || images >= 3) return;
-        images++;
-        parts.push(
-          <img key={`image-${images}`} className="latest-comment-emoji"
-            src={url.href} alt={node.getAttribute("alt") || "[表情]"}
-            loading="lazy" referrerPolicy="no-referrer" />,
-        );
-      } catch {}
+      // twikoo 的表情带 tk-owo-emotion；老评论可能没 class，退回去看 alt 的 :xxx: 格式。
+      const isEmoji =
+        node.classList.contains(EMOJI_CLASS) ||
+        /^:.+:$/.test(node.getAttribute("alt") || "");
+      if (!isEmoji) {
+        parts.push("[图片]");
+        return;
+      }
+      let url = "";
+      // new URL("") 会解析成站点首页，空 src 直接按 [表情] 兜底。
+      const rawSrc = (node.getAttribute("src") || "").trim();
+      if (rawSrc) {
+        try {
+          const parsed = new URL(rawSrc, siteConfigs.siteUrl);
+          if (["https:", "http:"].includes(parsed.protocol)) url = parsed.href;
+        } catch {}
+      }
+      if (!url) {
+        parts.push("[表情]");
+        return;
+      }
+      if (emoji >= MAX_PREVIEW_EMOJI) return;
+      emoji++;
+      parts.push(
+        <img
+          key={`emoji-${emoji}`}
+          className="latest-comment-emoji"
+          src={url}
+          alt={node.getAttribute("alt") || "[表情]"}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+        />,
+      );
       return;
     }
     if (node.tagName === "BR") parts.push(" ");
     node.childNodes.forEach(visit);
-    if (["P", "DIV", "LI"].includes(node.tagName)) parts.push(" ");
+    if (
+      [
+        "P",
+        "DIV",
+        "LI",
+        "UL",
+        "OL",
+        "BLOCKQUOTE",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H5",
+        "H6",
+      ].includes(node.tagName)
+    ) {
+      parts.push(" ");
+    }
   };
   doc.body.childNodes.forEach(visit);
-  return images ? <>{parts}</> : undefined;
+  // 段落之间补的空格会在首尾各留一个，去掉后行首不缩进。
+  while (parts.length) {
+    const last = parts[parts.length - 1];
+    if (typeof last !== "string" || last.trim()) break;
+    parts.pop();
+  }
+  while (parts.length) {
+    const first = parts[0];
+    if (typeof first !== "string" || first.trim()) break;
+    parts.shift();
+  }
+  return parts.length ? <>{parts}</> : undefined;
 }
 
 export default function CardLatestComments() {
@@ -112,7 +174,7 @@ export default function CardLatestComments() {
             items={
               comments.map((item: TwikooCommentItem | undefined) => {
                 return {
-                  title: item?.commentText?.replace(/\s+/g, " ").trim() || "[表情]",
+                  title: item?.commentText?.replace(/\s+/g, " ").trim() || "",
                   titlePreview: item ? commentPreview(item) : undefined,
                   // 不用 twikoo 2.x 的 relativeTime：它由客户端 i18n 生成，
                   // 而这个卡片所在的页面不会调用 init，语言会停在默认的 en。
