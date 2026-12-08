@@ -120,7 +120,7 @@
   color: var(--aria-fontcolor);
   opacity: 0.85;
   font-size: 16px;
-  line-height: 1.85;
+  line-height: 1.6;
 }
 
 /* 元信息作为轻量页脚，短分隔线比整条横线更轻，不争抢正文注意力。 */
