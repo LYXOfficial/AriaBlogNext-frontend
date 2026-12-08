@@ -145,7 +145,7 @@ export default async function PostEnd({ postInfo }: { postInfo: Post }) {
           <></>
         )}
       </div>
-      <hr />
+      <hr className="postend-divider" />
     </>
   );
 }

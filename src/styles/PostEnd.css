@@ -236,6 +236,16 @@
   }
 }
 
+/* 评论区上方保留原有的 2233 分割线，与正文内部的细线区分开。 */
+.postend-divider {
+  background: url(https://testingcf.jsdelivr.net/npm/hassan-assets/img/Bilibili_Dividing_Line.png) !important;
+  height: 80px;
+  max-width: min(840px, 100%);
+  border: hidden !important;
+  background-repeat: no-repeat !important;
+  background-size: contain !important;
+}
+
 /* 只淡化图标颜色与边框；父级 opacity 会连微信二维码弹窗一起变透明。 */
 #postend-share.social-share .social-share-icon {
   color: color-mix(in srgb, var(--share-color, #666) 70%, transparent);

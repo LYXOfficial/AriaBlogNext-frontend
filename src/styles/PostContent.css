@@ -496,13 +496,35 @@ video {
   -webkit-animation: article-container-animation 0.8s;
 }
 
-#article-container hr {
-  background: url(https://testingcf.jsdelivr.net/npm/hassan-assets/img/Bilibili_Dividing_Line.png) !important;
-  height: 80px;
-  max-width: min(840px, 100%);
-  border: hidden !important;
-  background-repeat: no-repeat !important;
-  background-size: contain !important;
+/* 正文内部分割线：两侧细实线 + 居中主题色星点徽记，轻巧不抢正文层级；
+   评论区上方仍保留 2233 分割线（见 PostEnd.css 的 .postend-divider）。 */
+#post-maincontent hr {
+  display: flex;
+  align-items: center;
+  /* 给中心 SVG 预留左右空隙，避免两侧实线穿过星点 */
+  gap: 64px;
+  height: 18px;
+  margin: 28px 0;
+  border: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='14' viewBox='0 0 44 14'%3E%3Ccircle cx='5' cy='7' r='1.5' fill='%23ed709b' fill-opacity='0.65'/%3E%3Cpath d='M22 1.2L23.6 5.4L27.8 7L23.6 8.6L22 12.8L20.4 8.6L16.2 7L20.4 5.4Z' fill='%23ed709b'/%3E%3Ccircle cx='39' cy='7' r='1.5' fill='%23ed709b' fill-opacity='0.65'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 44px 14px;
+}
+
+#post-maincontent hr::before,
+#post-maincontent hr::after {
+  content: "";
+  flex: 1;
+  height: 0;
+  border-top: var(--aria-border);
+}
+
+@media (prefers-color-scheme: dark) {
+  #post-maincontent hr {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='14' viewBox='0 0 44 14'%3E%3Ccircle cx='5' cy='7' r='1.5' fill='%23b56c85' fill-opacity='0.7'/%3E%3Cpath d='M22 1.2L23.6 5.4L27.8 7L23.6 8.6L22 12.8L20.4 8.6L16.2 7L20.4 5.4Z' fill='%23b56c85'/%3E%3Ccircle cx='39' cy='7' r='1.5' fill='%23b56c85' fill-opacity='0.7'/%3E%3C/svg%3E");
+  }
 }
 
 /* 链接沿用浏览页的细边框与短粉线，不用厚底卡片抢正文层级。 */
