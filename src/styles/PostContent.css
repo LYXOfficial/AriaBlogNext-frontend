@@ -1309,6 +1309,15 @@ a.inline-image > .normal-img-descr {
   background-color: transparent;
 }
 
+/* 选中黑幕文字时也显形：::selection 改不了父元素的 filter，由 HeimuSelection
+   在选区命中时挂上这个类。这里关掉过渡，拖选时文字立刻清晰；取消选中后回到
+   基础规则，仍然按 --dur-base 淡回模糊。 */
+#post-maincontent del:not(#post-maincontent del.noheimu).heimu-selecting {
+  filter: none;
+  background-color: transparent;
+  transition: none;
+}
+
 #post-maincontent code:not(#post-maincontent pre.hljs code) {
   padding: 2px 4px;
   background: #f3f3f3;

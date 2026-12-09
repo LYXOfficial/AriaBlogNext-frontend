@@ -17,6 +17,7 @@ import TabsTag, { Tab } from "./extratags/TabsShell";
 import JSMD5 from "js-md5";
 import Markdown from "markdown-to-jsx";
 import FancyBox from "../thirdpartyjs/FancyBox";
+import HeimuSelection from "../thirdpartyjs/HeimuSelection";
 import HLJSNum from "../thirdpartyjs/HLJSNum";
 import KaTex from "../thirdpartyjs/KaTex";
 import Pangu from "../thirdpartyjs/Pangu";
@@ -153,6 +154,7 @@ export default function MDToTSXWithPlugins({
         <HLJSNum />
         <KaTex />
         <Pangu container="post-maincontent" />
+        <HeimuSelection />
       </>
     );
   } catch (error) {

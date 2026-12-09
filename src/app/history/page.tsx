@@ -486,7 +486,7 @@ const catalog = [
       },
       {
         name: "黑幕 del",
-        desc: "默认 blur(0.25em) 叠加浅底色，悬停或 focus-visible 显形；带 .noheimu 类时保持原删除线。",
+        desc: "默认 blur(0.25em) 叠加浅底色，悬停、键盘聚焦或选中其中文字时显形；带 .noheimu 类时保持原删除线。",
       },
       { name: "examples", desc: "外挂标签示例页，改样式时可以直接对照检查。" },
     ],
