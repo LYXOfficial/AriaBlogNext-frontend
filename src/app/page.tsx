@@ -30,7 +30,7 @@ export default async function Page() {
       <div id="main-container">
         <Posts page={1} />
         <HomeASides />
-        <HomeRightSide />
+        <HomeRightSide showPanels />
       </div>
     </div>
   );

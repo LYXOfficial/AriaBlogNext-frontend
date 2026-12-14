@@ -50,7 +50,7 @@ export default async function Page({
         <Posts page={parseInt(no)} />
         <PostPageStart />
         <HomeASides />
-        <HomeRightSide />
+        <HomeRightSide showPanels />
       </div>
     );
   } catch (e) {

@@ -61,6 +61,10 @@ export function PageRightSide() {
     </>
   );
 }
-export function HomeRightSide() {
-  return <RightButtonsHome />;
+export function HomeRightSide({
+  showPanels = false,
+}: {
+  showPanels?: boolean;
+}) {
+  return <RightButtonsHome showPanels={showPanels} />;
 }

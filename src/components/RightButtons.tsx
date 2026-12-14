@@ -136,11 +136,15 @@ export function RightButtonsPages({
     </div>
   );
 }
-export function RightButtonsHome() {
+// 仅在挂载了 HomeAsidePanels 的页面启用面板切换按钮，避免无侧栏面板的独立页出现点不开的按钮
+export function RightButtonsHome({
+  showPanels = false,
+}: {
+  showPanels?: boolean;
+}) {
   const [rbHide, setRbHide] = useState(false);
-  const togglePanel = (name: string) => window.dispatchEvent(
-    new CustomEvent("home-aside-panel", { detail: name }),
-  );
+  const togglePanel = (name: string) =>
+    window.dispatchEvent(new CustomEvent("home-aside-panel", { detail: name }));
   useEffect(() => {
     const scrollHandler = () => {
       if (document.documentElement.scrollTop > 100) setRbHide(false);
@@ -157,14 +161,30 @@ export function RightButtonsHome() {
   }
   return (
     <div id="rightbuttons" className={rbHide ? "rb-hide" : "rb-show"}>
-      <button className="rightbutton rightbutton-home-panel" data-home-panel="comments"
-        title="最新评论" aria-label="最新评论" aria-expanded={false} onClick={() => togglePanel("comments")}>
-        <Icon icon="solar:chat-round-dots-bold" />
-      </button>
-      <button className="rightbutton rightbutton-home-panel" data-home-panel="stats"
-        title="网站统计" aria-label="网站统计" aria-expanded={false} onClick={() => togglePanel("stats")}>
-        <Icon icon="solar:chart-bold" />
-      </button>
+      {showPanels && (
+        <>
+          <button
+            className="rightbutton rightbutton-home-panel"
+            data-home-panel="comments"
+            title="最新评论"
+            aria-label="最新评论"
+            aria-expanded={false}
+            onClick={() => togglePanel("comments")}
+          >
+            <Icon icon="solar:chat-round-dots-bold" />
+          </button>
+          <button
+            className="rightbutton rightbutton-home-panel"
+            data-home-panel="stats"
+            title="网站统计"
+            aria-label="网站统计"
+            aria-expanded={false}
+            onClick={() => togglePanel("stats")}
+          >
+            <Icon icon="solar:chart-bold" />
+          </button>
+        </>
+      )}
       <button
         className="rightbutton rightbutton-toTop"
         title="回到顶部"

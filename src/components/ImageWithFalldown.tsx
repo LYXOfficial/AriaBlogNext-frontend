@@ -5,30 +5,39 @@ import { useState } from "react";
 const TRANSPARENT_IMAGE =
   "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
-export function useFallbackImage(src?: string | null, falldownImg?: string | null) {
-  const primary = src?.trim() || "";
-  const fallback = falldownImg?.trim() || TRANSPARENT_IMAGE;
-  const [failure, setFailure] = useState({ primary, fallback, stage: 0 });
-  // 地址变化后立即重试新图；不能等 onError 才兜底空地址，React/Next 会先报错。
-  const sourceChanged =
-    failure.primary !== primary || failure.fallback !== fallback;
+export function useFallbackImage(
+  src?: string | null,
+  falldownImg?: string | null,
+  fallbacks?: string[],
+) {
+  const candidates = [
+    src?.trim(),
+    ...(fallbacks ?? []).map((item) => item.trim()),
+    falldownImg?.trim(),
+    TRANSPARENT_IMAGE,
+  ].filter(
+    (item, index, arr): item is string =>
+      Boolean(item) && arr.indexOf(item) === index,
+  );
+  const key = candidates.join("\0");
+  const [state, setState] = useState({ key, index: 0 });
+  // 地址列表变化后立即从头重试；不能等 onError 才兜底空地址，React/Next 会先报错。
+  const sourceChanged = state.key !== key;
   if (sourceChanged) {
-    setFailure({ primary, fallback, stage: 0 });
+    setState({ key, index: 0 });
   }
-  const stage = sourceChanged ? 0 : failure.stage;
-  const srcNow =
-    stage >= 2
-      ? TRANSPARENT_IMAGE
-      : primary && stage === 0
-        ? primary
-        : fallback;
+  const index = sourceChanged ? 0 : state.index;
+  const srcNow = candidates[Math.min(index, candidates.length - 1)];
 
   return {
     srcNow,
     onError: () => {
-      // 备用图也可能失效，最后用内嵌透明图，避免反复请求坏图。
-      if (srcNow === TRANSPARENT_IMAGE) return;
-      setFailure({ primary, fallback, stage: srcNow === fallback ? 2 : 1 });
+      // 备用图也可能失效，逐级退回直到内嵌透明图，避免反复请求坏图。
+      setState((prev) => {
+        const curIndex = prev.key === key ? prev.index : 0;
+        if (curIndex >= candidates.length - 1) return prev;
+        return { key, index: curIndex + 1 };
+      });
     },
   };
 }
@@ -84,14 +93,16 @@ export function ImgWithFalldown({
   alt,
   dataSrc,
   falldownImg,
+  fallbacks,
 }: {
   className: string;
   dataSrc?: string;
   src?: string | null;
   alt?: string;
   falldownImg?: string;
+  fallbacks?: string[];
 }) {
-  const { srcNow, onError } = useFallbackImage(src, falldownImg);
+  const { srcNow, onError } = useFallbackImage(src, falldownImg, fallbacks);
   return (
     <img
       className={className}
