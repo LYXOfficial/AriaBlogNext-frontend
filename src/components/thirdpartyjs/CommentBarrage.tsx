@@ -7,7 +7,43 @@ import "swiper/css/autoplay";
 import "swiper/css/mousewheel";
 import "styles/CommentBarrage.css";
 import Link from "next/link";
+import DOMPurify from "dompurify";
 import { siteConfigs } from "@/config";
+
+// 弹幕只需要公开评论：Twikoo 的 COMMENT_GET 不带 token 就会返回已公开评论。
+// 管理员 token 不能进客户端——之前放在请求体里的 commentBarrageConfig.accessToken
+// 既不是 Twikoo 的鉴权字段（实测不生效），又把一把有效的管理端凭证公开了。
+const BARRAGE_SANITIZE_OPTIONS = {
+  // 只保留 HTML，去掉 SVG/MathML 等可能引入脚本的命名空间
+  USE_PROFILES: { html: true },
+  // 评论里的样式/表单会破坏弹幕浮层，也可能被用来构造钓鱼界面
+  FORBID_ATTR: ["style"],
+  FORBID_TAGS: [
+    "form",
+    "input",
+    "button",
+    "textarea",
+    "select",
+    "option",
+    "iframe",
+    "object",
+    "embed",
+    "style",
+  ],
+};
+
+// 昵称外链只允许 http(s)，避免 javascript: 等协议进入 href
+function safeExternalUrl(url?: string): string {
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? parsed.href
+      : "";
+  } catch {
+    return "";
+  }
+}
 
 function throttle(fn: () => void, wait: number) {
   let last = 0;
@@ -52,6 +88,7 @@ const CommentBarrage = ({
 }) => {
   const [currentSwiper, setCurrentSwiper] = useState<ReactElement>(<></>);
   useEffect(() => {
+    const controller = new AbortController();
     const fetchData = async () => {
       try {
         const response = await fetch(siteConfigs.twikooEnv, {
@@ -59,16 +96,29 @@ const CommentBarrage = ({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             event: "COMMENT_GET",
-            "commentBarrageConfig.accessToken":
-              "1059857c25a2ce9fba9cff298f4f33ee",
             url: window.location.pathname,
           }),
+          signal: controller.signal,
         });
-        const result = await response.json();
+        if (!response.ok) return;
+        const result = (await response.json()) as {
+          code?: number;
+          data?: BarrageData[];
+        };
+        if (result.code !== 0 || !Array.isArray(result.data)) return;
         const comments = result.data.sort(
-          (a: BarrageData, b: BarrageData) => b.created! - a.created!,
+          (a: BarrageData, b: BarrageData) =>
+            (b.created ?? 0) - (a.created ?? 0),
         );
-        const flattenedComments = comments.flatMap(getCommentReplies);
+        const flattenedComments = comments
+          .flatMap(getCommentReplies)
+          .map((item) => ({
+            ...item,
+            comment:
+              typeof item.comment === "string"
+                ? DOMPurify.sanitize(item.comment, BARRAGE_SANITIZE_OPTIONS)
+                : "",
+          }));
         if (flattenedComments.length)
           setCurrentSwiper(
             <BarrageSwiper
@@ -77,7 +127,9 @@ const CommentBarrage = ({
             />,
           );
       } catch (error) {
-        console.error("Error fetching barrages:", error);
+        // 卸载/切换页面触发的 abort 不是故障，别污染控制台
+        if ((error as Error).name !== "AbortError")
+          console.error("Error fetching barrages:", error);
       }
     };
 
@@ -104,6 +156,7 @@ const CommentBarrage = ({
 
     window.addEventListener("scroll", handleScroll);
     return () => {
+      controller.abort();
       window.removeEventListener("scroll", handleScroll);
     };
   }, [toggleBarrage]);
@@ -177,14 +230,15 @@ const CommentBarrageItem: React.FC<CommentBarrageItemProps> = ({
 }) => {
   const { avatar, link, nick, comment, id, mailMd5 } = barrage;
   const avatarUrl = avatar || `https://weavatar.com/avatar/${mailMd5}?d=mp`;
+  const linkUrl = safeExternalUrl(link);
 
   return (
     <div className="comment-barrage-item">
       <div className="barrageHead">
         <img className="barrageAvatar" src={avatarUrl} alt={nick} />
-        {link ? (
+        {linkUrl ? (
           <a
-            href={link}
+            href={linkUrl}
             className="barrageNick"
             target="_blank"
             rel="noopener noreferrer"
